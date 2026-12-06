@@ -1,0 +1,78 @@
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract PredictionMarket {
+    address public owner;
+    uint256 public marketCount;
+
+    struct Market {
+        string question;
+        uint256 endTime;
+        uint8 result; // 1 = YES, 2 = NO
+        bool resolved;
+    }
+
+    mapping(uint256 => Market) public markets;
+    mapping(uint256 => mapping(address => uint8)) public predictions;
+
+    constructor() {
+        owner = msg.sender;
+    }
+
+    function createMarket(
+        string memory question,
+        uint256 duration
+    ) external {
+        require(msg.sender == owner, "Not owner");
+
+        marketCount++;
+
+        markets[marketCount] = Market({
+            question: question,
+            endTime: block.timestamp + duration,
+            result: 0,
+            resolved: false
+        });
+    }
+
+    function predict(
+        uint256 marketId,
+        uint8 answer
+    ) external {
+        Market storage market = markets[marketId];
+
+        require(marketId > 0 && marketId <= marketCount, "Invalid market");
+        require(block.timestamp < market.endTime, "Market ended");
+        require(!market.resolved, "Already resolved");
+        require(answer == 1 || answer == 2, "Invalid answer");
+        require(predictions[marketId][msg.sender] == 0, "Already predicted");
+
+        predictions[marketId][msg.sender] = answer;
+    }
+
+    function resolveMarket(
+        uint256 marketId,
+        uint8 result
+    ) external {
+        require(msg.sender == owner, "Not owner");
+
+        Market storage market = markets[marketId];
+
+        require(block.timestamp >= market.endTime, "Market active");
+        require(!market.resolved, "Already resolved");
+        require(result == 1 || result == 2, "Invalid result");
+
+        market.result = result;
+        market.resolved = true;
+    }
+
+    function checkPrediction(
+        uint256 marketId,
+        address user
+    ) external view returns (bool) {
+        return predictions[marketId][user] ==
+            markets[marketId].result &&
+            markets[marketId].resolved;
+    }
+}
